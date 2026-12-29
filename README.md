@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/tntlogo.png" alt="TNT" width="300">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/tntlogo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset=".github/tntlogo-light.png">
+    <img src=".github/tntlogo-light.png" alt="TNT" width="300">
+  </picture>
 </p>
 
 A fast, small world format that supports everything from lobbies to minigame arenas to multi-million-chunk survival worlds.
