@@ -810,7 +810,9 @@ final class MinestomGroupReader implements AutoCloseable {
             if (size < 2 || size > SECTION_BLOCKS) throw new CorruptWorldException("Invalid palette size " + size);
             int last = -1;
             for (int i = 0; i < size; i++) {
-                last = readId(last + 1 + stream.readVarInt(), tableSize);
+                int delta = stream.readVarInt();
+                if (delta < 0 || delta >= tableSize - last - 1) throw new CorruptWorldException("Invalid palette delta " + delta);
+                last = last + 1 + delta;
                 paletteIds[i] = last;
             }
             return size;

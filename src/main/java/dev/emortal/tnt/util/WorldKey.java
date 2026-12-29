@@ -63,8 +63,25 @@ public class WorldKey {
     }
 
     public static boolean isOutsideWorldsFolder(Path path) {
-        Path worldsFolder = TntPlugin.getWorldsPath();
-        return !path.normalize().startsWith(worldsFolder);
+        Path worldsFolder = TntPlugin.getWorldsPath().toAbsolutePath().normalize();
+        Path normalized = path.toAbsolutePath().normalize();
+        if (normalized.equals(worldsFolder) || !normalized.startsWith(worldsFolder)) {
+            return true;
+        }
+        try {
+            Path realRoot = worldsFolder.toRealPath();
+            // Walk up to the nearest existing ancestor to catch symlinks pointing outside worldsFolder
+            Path check = normalized;
+            while (check != null && !java.nio.file.Files.exists(check)) {
+                check = check.getParent();
+            }
+            if (check != null && !check.toRealPath().startsWith(realRoot)) {
+                return true;
+            }
+        } catch (java.io.IOException _) {
+            return true;
+        }
+        return false;
     }
 
     public static @Nullable Path validatePath(CommandSender sender, String userPath) {

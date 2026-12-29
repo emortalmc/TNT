@@ -163,7 +163,7 @@ public class ConvertCommand extends TntCommand {
                     }
                     return b.buildFuture();
                 })
-                .then(Commands.argument("chunk radius", IntegerArgumentType.integer(1))
+                .then(Commands.argument("chunk radius", IntegerArgumentType.integer(1, 512))
                         .executes(this::execute)
                         .then(Commands.argument("save light", BoolArgumentType.bool())
                                 .executes(this::executeWithLight))

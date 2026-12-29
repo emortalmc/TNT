@@ -6,6 +6,7 @@ import static dev.emortal.tnt.core.format.StreamType.*;
 
 final class NbtReader {
     private static final int MAX_DEPTH = 512;
+    private static final int MAX_TAGS = 4_000_000;
     private static final java.lang.invoke.MethodHandle COMPOUND_MAP_CTOR = findCompoundMapCtor();
 
     private static java.lang.invoke.MethodHandle findCompoundMapCtor() {
@@ -20,6 +21,7 @@ final class NbtReader {
     private final NbtShape[] shapes;
     private final String[] strings;
     private final ByteReader[] streams;
+    private int tagsRead;
 
     NbtReader(NbtShape[] shapes, String[] strings, ByteReader[] streams) {
         this.shapes = shapes;
@@ -42,6 +44,7 @@ final class NbtReader {
 
     private CompoundTag readCompound(int depth) {
         if (depth > MAX_DEPTH) throw new CorruptWorldException("NBT is nested too deep");
+        if (++tagsRead > MAX_TAGS) throw new CorruptWorldException("NBT has too many tags");
         int id = stream(NBT_SHAPES).readVarInt();
         if (id < 0 || id >= shapes.length) throw new CorruptWorldException("Invalid NBT shape " + id);
         NbtShape shape = shapes[id];
@@ -64,6 +67,7 @@ final class NbtReader {
     }
 
     private Tag readValue(int type, int depth) {
+        if (++tagsRead > MAX_TAGS) throw new CorruptWorldException("NBT has too many tags");
         return switch (type) {
             case Tag.TAG_BYTE -> ByteTag.valueOf(stream(NBT_BYTES).readByte());
             case Tag.TAG_SHORT -> ShortTag.valueOf(stream(NBT_SHORTS).readShort());

@@ -78,9 +78,17 @@ public final class SurvivalDataStore {
                     return store;
                 }
                 int count = in.readInt();
+                if (count < 0 || count > raw.length / 6) {
+                    LOGGER.warn("Ignoring survival sidecar with invalid entry count {}", count);
+                    return store;
+                }
                 for (int i = 0; i < count; i++) {
                     String key = in.readUTF();
                     int len = in.readInt();
+                    if (len < 0 || len > raw.length) {
+                        LOGGER.warn("Ignoring survival sidecar entry '{}' with invalid length {}", key, len);
+                        return store;
+                    }
                     byte[] bytes = in.readNBytes(len);
                     if (bytes.length == len) {
                         store.entries.put(key, rawNbt ? gzipNbt(bytes) : bytes);
@@ -102,7 +110,7 @@ public final class SurvivalDataStore {
     }
 
     private static byte[] gzipNbt(byte[] rawNbt) throws IOException {
-        CompoundTag root = NbtIo.read(new DataInputStream(new ByteArrayInputStream(rawNbt)));
+        CompoundTag root = NbtIo.read(new DataInputStream(new ByteArrayInputStream(rawNbt)), net.minecraft.nbt.NbtAccounter.create(64L << 20));
         ByteArrayOutputStream baos = new ByteArrayOutputStream(rawNbt.length);
         NbtIo.writeCompressed(root, baos);
         return baos.toByteArray();
@@ -130,7 +138,7 @@ public final class SurvivalDataStore {
                 for (Map.Entry<String, byte[]> e : sorted) {
                     out.writeUTF(e.getKey());
                     byte[] payload = e.getValue();
-                    CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(payload), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+                    CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(payload), net.minecraft.nbt.NbtAccounter.create(64L << 20));
                     ByteArrayOutputStream rawBuf = new ByteArrayOutputStream(payload.length * 2);
                     NbtIo.write(root, new DataOutputStream(rawBuf));
                     payload = rawBuf.toByteArray();

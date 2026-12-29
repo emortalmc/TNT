@@ -14,6 +14,7 @@ import static dev.emortal.tnt.core.format.StreamType.*;
 /** Reads TNT v2 columnar NBT directly into Adventure {@link CompoundBinaryTag} instances. */
 final class AdventureNbtReader {
     private static final int MAX_DEPTH = 512;
+    private static final int MAX_TAGS = 4_000_000;
 
     private static final int TAG_END = 0;
     private static final int TAG_BYTE = 1;
@@ -32,6 +33,7 @@ final class AdventureNbtReader {
     private final NbtShape[] shapes;
     private final String[] strings;
     private final ByteReader[] streams;
+    private int tagsRead;
 
     AdventureNbtReader(NbtShape[] shapes, String[] strings, ByteReader[] streams) {
         this.shapes = shapes;
@@ -54,6 +56,7 @@ final class AdventureNbtReader {
 
     private CompoundBinaryTag readCompound(int depth) {
         if (depth > MAX_DEPTH) throw new CorruptWorldException("NBT is nested too deep");
+        if (++tagsRead > MAX_TAGS) throw new CorruptWorldException("NBT has too many tags");
         int id = stream(NBT_SHAPES).readVarInt();
         if (id < 0 || id >= shapes.length) throw new CorruptWorldException("Invalid NBT shape " + id);
         NbtShape shape = shapes[id];
@@ -68,6 +71,7 @@ final class AdventureNbtReader {
     }
 
     private BinaryTag readValue(int type, int depth) {
+        if (++tagsRead > MAX_TAGS) throw new CorruptWorldException("NBT has too many tags");
         return switch (type) {
             case TAG_BYTE -> ByteBinaryTag.byteBinaryTag(stream(NBT_BYTES).readByte());
             case TAG_SHORT -> ShortBinaryTag.shortBinaryTag(stream(NBT_SHORTS).readShort());

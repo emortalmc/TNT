@@ -143,6 +143,7 @@ public class TntListener implements Listener {
     @EventHandler
     public void onBlockBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
+        if (!player.hasPermission("tnt.wand")) return;
         ItemStack item = player.getInventory().getItemInMainHand();
         PersistentDataContainerView itemData = item.getPersistentDataContainer();
         if (!itemData.has(WandCommand.ITEM_STACK_KEY)) return;
@@ -162,6 +163,7 @@ public class TntListener implements Listener {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) return;
         if (event.getHand() != EquipmentSlot.HAND) return;
         Player player = event.getPlayer();
+        if (!player.hasPermission("tnt.wand")) return;
         ItemStack item = player.getInventory().getItemInMainHand();
         PersistentDataContainerView itemData = item.getPersistentDataContainer();
         if (!itemData.has(WandCommand.ITEM_STACK_KEY)) return;

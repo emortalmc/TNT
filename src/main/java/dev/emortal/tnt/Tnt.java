@@ -50,6 +50,9 @@ public class Tnt {
     public static FileTntSource getDefaultFolderSource(String worldName) {
         Path worldsFolder = TntPlugin.getWorldsPath();
         Path path = worldsFolder.resolve(worldName + WorldFiles.EXTENSION);
+        if (dev.emortal.tnt.util.WorldKey.isOutsideWorldsFolder(path)) {
+            throw new IllegalArgumentException("World path escapes worlds folder: " + worldName);
+        }
         return new FileTntSource(path);
     }
 
@@ -59,7 +62,11 @@ public class Tnt {
      */
     public static TntSource getDefaultSource(String worldName, Config config) {
         if (config.regionSize() > 0) {
-            return new DirectoryTntSource(TntPlugin.getWorldsPath().resolve(worldName), config.regionShift());
+            Path dir = TntPlugin.getWorldsPath().resolve(worldName);
+            if (dev.emortal.tnt.util.WorldKey.isOutsideWorldsFolder(dir)) {
+                throw new IllegalArgumentException("World path escapes worlds folder: " + worldName);
+            }
+            return new DirectoryTntSource(dir, config.regionShift());
         }
         return getDefaultFolderSource(worldName);
     }
@@ -254,17 +261,25 @@ public class Tnt {
                 })).handle((world, e) -> {
                     if (e == null) return CompletableFuture.completedFuture(world);
                     LOGGER.error("Failed to load world {}", finalWorldName, e);
-                    return removeFailedWorld(worldKey, created.get());
+                    return removeFailedWorld(worldKey, created.get(), generator);
                 }).thenCompose(future -> future);
     }
 
     /** A world that is only loaded in part must not be used, or saved over the original */
-    private static CompletableFuture<@Nullable World> removeFailedWorld(NamespacedKey worldKey, @Nullable World world) {
+    private static CompletableFuture<@Nullable World> removeFailedWorld(NamespacedKey worldKey, @Nullable World world, TntGenerator generator) {
         // Folia can't unload worlds. It stays marked as loading there, so it can't be saved
-        if (world != null && FoliaUtil.isFolia() && !FoliaUtil.isCanvas()) return CompletableFuture.completedFuture(null);
-        CompletableFuture<Boolean> unloaded = world == null ? CompletableFuture.completedFuture(true)
-                : TaskFutures.runGlobal(TntPlugin.getPlugin(), () -> VersionUtil.getWorldUnloader().unloadWorld(TntPlugin.getPlugin(), world)).thenCompose(future -> future);
+        if (world != null && FoliaUtil.isFolia() && !FoliaUtil.isCanvas()) {
+            generator.close();
+            return CompletableFuture.completedFuture(null);
+        }
+        if (world == null) {
+            generator.close();
+            setLoading(worldKey, false);
+            return CompletableFuture.completedFuture(null);
+        }
+        CompletableFuture<Boolean> unloaded = TaskFutures.runGlobal(TntPlugin.getPlugin(), () -> VersionUtil.getWorldUnloader().unloadWorld(TntPlugin.getPlugin(), world)).thenCompose(future -> future);
         return unloaded.handle((success, e) -> {
+            generator.close();
             if (e == null && success) setLoading(worldKey, false);
             else LOGGER.error("Failed to unload {}, it can't be used until the server restarts", worldKey, e);
             return null;

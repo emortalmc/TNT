@@ -38,7 +38,12 @@ public class RenameCommand extends TntCommand {
 
         String oldName = WorldKey.getWorldName(path);
         String newWorldName = ctx.getArgument("new world name", String.class);
-        if (WorldKey.validatePath(ctx.getSource().getSender(), newWorldName) == null) return Command.SINGLE_SUCCESS;
+        Path newPath = WorldKey.validatePath(ctx.getSource().getSender(), newWorldName);
+        if (newPath == null) return Command.SINGLE_SUCCESS;
+        if (Files.exists(newPath)) {
+            ctx.getSource().getSender().sendMessage(Component.text("File '" + newPath.getFileName() + "' already exists", NamedTextColor.RED));
+            return Command.SINGLE_SUCCESS;
+        }
 
         World bukkitWorld = WorldKey.getWorld(oldName);
         if (bukkitWorld != null) {
@@ -68,9 +73,13 @@ public class RenameCommand extends TntCommand {
     private static void renameWorld(CommandContext<CommandSourceStack> ctx, Path worldPath, String oldName, String newName) {
         Path newPath = WorldKey.validatePath(ctx.getSource().getSender(), newName);
         if (newPath == null) return;
+        if (Files.exists(newPath)) {
+            ctx.getSource().getSender().sendMessage(Component.text("File '" + newPath.getFileName() + "' already exists", NamedTextColor.RED));
+            return;
+        }
 
         try {
-            Files.move(worldPath, newPath, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(worldPath, newPath);
 
             ctx.getSource().getSender().sendMessage(
                     Component.text()

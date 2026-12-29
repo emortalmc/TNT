@@ -54,6 +54,13 @@ public class CreateFromRegionCommand extends TntCommand {
             return;
         }
 
+        long chunkSpanX = (Math.abs((long) pos2.x - pos1.x) >> 4) + 1;
+        long chunkSpanZ = (Math.abs((long) pos2.z - pos1.z) >> 4) + 1;
+        if (chunkSpanX > 1024 || chunkSpanZ > 1024 || chunkSpanX * chunkSpanZ > 16_384) {
+            ctx.getSource().getSender().sendMessage(Component.text("Selected region is too large (" + (chunkSpanX * chunkSpanZ) + " chunks, max 16,384)", NamedTextColor.RED));
+            return;
+        }
+
         long before = System.nanoTime();
 
         ctx.getSource().getSender().sendMessage(

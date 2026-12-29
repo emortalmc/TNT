@@ -22,8 +22,10 @@ import java.util.List;
 
 public abstract class TntCommand {
 
-    private static @Nullable List<Path> CACHED_WORLDS_FOLDER = null;
-    private static long LAST_CACHED = 0L;
+    private record CachedFiles(List<Path> paths, long timestamp) {
+    }
+
+    private static volatile @Nullable CachedFiles CACHED_WORLDS_FOLDER = null;
 
     private final String name;
     private final String description;
@@ -81,14 +83,17 @@ public abstract class TntCommand {
     }
 
     private static List<Path> listFilesCached() throws IOException {
-        if (CACHED_WORLDS_FOLDER != null && LAST_CACHED + 10000 > System.currentTimeMillis()) return CACHED_WORLDS_FOLDER;
+        CachedFiles cached = CACHED_WORLDS_FOLDER;
+        long now = System.currentTimeMillis();
+        if (cached != null && cached.timestamp() + 10000 > now) return cached.paths();
 
         Path worldsFolder = TntPlugin.getWorldsPath();
+        List<Path> paths;
         try (var filesStream = Files.list(worldsFolder)) {
-            CACHED_WORLDS_FOLDER = filesStream.toList();
+            paths = filesStream.toList();
         }
-        LAST_CACHED = System.currentTimeMillis();
-        return CACHED_WORLDS_FOLDER;
+        CACHED_WORLDS_FOLDER = new CachedFiles(paths, now);
+        return paths;
     }
 
     public RequiredArgumentBuilder<CommandSourceStack, Identifier> createWorldNameArgument(boolean onlyTnt) {

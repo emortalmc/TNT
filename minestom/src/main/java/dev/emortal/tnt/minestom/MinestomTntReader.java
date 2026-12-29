@@ -316,11 +316,15 @@ public final class MinestomTntReader implements AutoCloseable {
         long savedHash = tables.readLong();
         int totalSize = tables.readVarInt();
         int count = tables.readCount(3);
-        if (totalSize < 0 || totalSize > (1 << 16) || count > totalSize) {
+        if (totalSize <= 0 || totalSize > (1 << 16) || count > totalSize) {
             throw new CorruptWorldException("Invalid block palette");
         }
         int[] regIds = new int[count];
-        for (int i = 0; i < count; i++) regIds[i] = tables.readVarInt();
+        for (int i = 0; i < count; i++) {
+            int rid = tables.readVarInt();
+            if (rid < 0) throw new CorruptWorldException("Invalid block registry id " + rid);
+            regIds[i] = rid;
+        }
         int[] tableIds = new int[count];
         for (int i = 0; i < count; i++) {
             int tid = Short.toUnsignedInt(tables.readShort());
@@ -335,7 +339,9 @@ public final class MinestomTntReader implements AutoCloseable {
             int maxState = Block.statesCount();
             for (int i = 0; i < count; i++) {
                 int rid = regIds[i];
-                states[tableIds[i]] = (rid >= 0 && rid < maxState) ? rid : AIR_STATE_ID;
+                int resolved = rid < maxState ? rid : AIR_STATE_ID;
+                if (tableIds[i] == 0 && resolved != AIR_STATE_ID) throw new CorruptWorldException("Invalid block palette id 0");
+                states[tableIds[i]] = resolved;
             }
             return states;
         }
@@ -343,7 +349,9 @@ public final class MinestomTntReader implements AutoCloseable {
         Arrays.fill(blockNames, "minecraft:air");
         int endPos = tables.position() + strByteLen;
         for (int i = 0; i < count; i++) {
-            blockNames[tableIds[i]] = tables.readString();
+            String name = tables.readString();
+            if (tableIds[i] == 0 && !name.equals("minecraft:air")) throw new CorruptWorldException("Invalid block palette id 0");
+            blockNames[tableIds[i]] = name;
         }
         if (tables.position() != endPos) throw new CorruptWorldException("Block fallback strings length mismatch");
         return resolveBlockStates(blockNames, convert, currentVersion);
@@ -483,10 +491,10 @@ public final class MinestomTntReader implements AutoCloseable {
             minZ = tables.readSignedVarInt();
             compactCoords = tables.readBytes(chunks);
         } else if (coordMode == 2) {
-            chunks = tables.readVarInt();
-            if (chunks < 0) throw new CorruptWorldException("Invalid chunk count");
+            chunks = tables.readCount(2);
             minX = tables.readSignedVarInt();
             minZ = tables.readSignedVarInt();
+            if (chunks > tables.remaining() / 2) throw new CorruptWorldException("Invalid chunk count");
             fullXs = new int[chunks];
             fullZs = new int[chunks];
             for (int i = 0; i < chunks; i++) {
@@ -792,13 +800,20 @@ public final class MinestomTntReader implements AutoCloseable {
         CompletableFuture<?>[] tasks = new CompletableFuture[threads];
         for (int i = 0; i < tasks.length; i++) {
             tasks[i] = CompletableFuture.runAsync(() -> {
-                try (MinestomGroupReader reader = new MinestomGroupReader(this)) {
-                    for (int g; (g = next.getAndIncrement()) < groups.length; ) {
-                        reader.read(groups[g], consumer);
+                ioLock.readLock().lock();
+                try {
+                    if (closed) return;
+                    try (MinestomGroupReader reader = new MinestomGroupReader(this)) {
+                        for (int g; (g = next.getAndIncrement()) < groups.length; ) {
+                            if (closed) return;
+                            reader.read(groups[g], consumer);
+                        }
                     }
                 } catch (Throwable e) {
                     next.set(groups.length);
                     throw e;
+                } finally {
+                    ioLock.readLock().unlock();
                 }
             }, CodecExecutors.CODEC_EXECUTOR);
         }
