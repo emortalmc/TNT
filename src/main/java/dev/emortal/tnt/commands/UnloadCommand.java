@@ -1,0 +1,148 @@
+package dev.emortal.tnt.commands;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
+import dev.emortal.tnt.TntPlugin;
+import dev.emortal.tnt.core.config.Config;
+import dev.emortal.tnt.core.generator.TntGenerator;
+import dev.emortal.tnt.core.util.FoliaUtil;
+import dev.emortal.tnt.nms.VersionUtil;
+import dev.emortal.tnt.util.WorldKey;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.minecraft.resources.Identifier;
+import org.bukkit.World;
+
+import java.util.concurrent.CompletableFuture;
+
+public class UnloadCommand extends TntCommand {
+
+    public UnloadCommand() {
+        super("unload", "Unload a tnt world");
+    }
+
+    protected static int run(CommandContext<CommandSourceStack> ctx) {
+        Identifier worldId = ctx.getArgument("world name", Identifier.class);
+        unload(ctx, worldId, false, false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    protected static int runOverrided(CommandContext<CommandSourceStack> ctx) {
+        Identifier worldId = ctx.getArgument("world name", Identifier.class);
+        Boolean override = ctx.getArgument("save", Boolean.class);
+        unload(ctx, worldId, true, override);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    protected static CompletableFuture<Boolean> unload(CommandContext<CommandSourceStack> ctx, Identifier worldId, boolean saveOverrided, boolean save) {
+        if (FoliaUtil.isFolia() && !FoliaUtil.isCanvas()) {
+            ctx.getSource().getSender().sendMessage(
+                    Component.text()
+                            .append(Component.text("Unloading worlds is not supported on Folia!", NamedTextColor.RED))
+            );
+            return CompletableFuture.completedFuture(false);
+        }
+
+        World bukkitWorld = WorldKey.getWorld(worldId);
+        if (bukkitWorld == null) {
+            ctx.getSource().getSender().sendMessage(
+                    Component.text()
+                            .append(Component.text("World '", NamedTextColor.RED))
+                            .append(Component.text(worldId.getPath(), NamedTextColor.RED))
+                            .append(Component.text("' already not loaded!", NamedTextColor.RED))
+            );
+            return CompletableFuture.completedFuture(false);
+        }
+
+        TntGenerator generator = TntGenerator.fromWorld(bukkitWorld);
+        if (generator == null) {
+            ctx.getSource().getSender().sendMessage(
+                    Component.text()
+                            .append(Component.text("World '", NamedTextColor.RED))
+                            .append(Component.text(worldId.getPath(), NamedTextColor.RED))
+                            .append(Component.text("' is not a tnt world!", NamedTextColor.RED))
+            );
+            return CompletableFuture.completedFuture(false);
+        }
+        Config config = generator.getConfig();
+
+        boolean shouldSave;
+        if (saveOverrided) {
+            shouldSave = save;
+        } else {
+            shouldSave = config.autoSaveIntervalTicks() != -1 || config.saveOnStop();
+        }
+
+        if (shouldSave) {
+            return SaveCommand.saveWorld(ctx, worldId).thenCompose(success -> {
+                if (!success) return CompletableFuture.completedFuture(false);
+                return bukkitUnload(ctx, bukkitWorld);
+            });
+        } else {
+            if (saveOverrided) {
+                ctx.getSource().getSender().sendMessage(Component.text("Save force disabled, world will not be saved before unload", NamedTextColor.AQUA));
+            } else {
+                ctx.getSource().getSender().sendMessage(Component.text("Autosave and save on stop is disabled, world will not be saved before unload", NamedTextColor.AQUA));
+            }
+
+            return bukkitUnload(ctx, bukkitWorld);
+        }
+    }
+
+    protected static CompletableFuture<Boolean> bukkitUnload(CommandContext<CommandSourceStack> ctx, World bukkitWorld) {
+        String worldName = bukkitWorld.getKey().getKey();
+        return VersionUtil.getWorldUnloader().unloadWorld(TntPlugin.getPlugin(), bukkitWorld).handle((success, ex) -> {
+            if (ex != null || !success) {
+                if (!bukkitWorld.getPlayers().isEmpty()) {
+                    ctx.getSource().getSender().sendMessage(
+                            Component.text()
+                                    .append(Component.text("There are still players in '", NamedTextColor.RED))
+                                    .append(Component.text(worldName, NamedTextColor.RED))
+                                    .append(Component.text("'", NamedTextColor.RED))
+                    );
+                    return false;
+                }
+
+                ctx.getSource().getSender().sendMessage(
+                        Component.text()
+                                .append(Component.text("Failed to unload '", NamedTextColor.RED))
+                                .append(Component.text(worldName, NamedTextColor.RED))
+                                .append(Component.text("'", NamedTextColor.RED))
+                );
+
+                return false;
+            }
+
+            ctx.getSource().getSender().sendMessage(
+                    Component.text()
+                            .append(Component.text("Unloaded '", NamedTextColor.AQUA))
+                            .append(Component.text(worldName, NamedTextColor.AQUA))
+                            .append(Component.text("'", NamedTextColor.AQUA))
+            );
+
+            return true;
+        });
+    }
+
+    @Override
+    protected int executeDefault(CommandContext<CommandSourceStack> ctx) {
+        ctx.getSource().getSender().sendMessage(
+                Component.text()
+                        .append(Component.text("Usage: /tnt unload <worldname> [save]", NamedTextColor.RED))
+                        .append(Component.text("Setting save will override config", NamedTextColor.RED))
+        );
+        return Command.SINGLE_SUCCESS;
+    }
+
+    @Override
+    protected void addToBuilder(LiteralArgumentBuilder<CommandSourceStack> builder) {
+        builder.then(createWorldNameArgument(true)
+                .executes(UnloadCommand::run)
+                .then(Commands.argument("save", BoolArgumentType.bool())
+                        .executes(UnloadCommand::runOverrided)));
+    }
+}

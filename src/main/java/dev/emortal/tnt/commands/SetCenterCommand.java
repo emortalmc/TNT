@@ -1,0 +1,97 @@
+package dev.emortal.tnt.commands;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
+import dev.emortal.tnt.TntPlugin;
+import dev.emortal.tnt.core.generator.TntGenerator;
+import dev.emortal.tnt.core.source.TntSource;
+import dev.emortal.tnt.core.userdata.WorldUserData;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.joml.Vector3i;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class SetCenterCommand extends TntCommand {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(SetCenterCommand.class);
+
+    public SetCenterCommand() {
+        super("setcenter", "Set the schematic center of the current tnt world");
+    }
+
+    protected static int convert(CommandContext<CommandSourceStack> ctx, Vector3i center) {
+        CommandSender sender = ctx.getSource().getSender();
+        // Being ran from console
+        if (!(sender instanceof Player player)) return Command.SINGLE_SUCCESS;
+
+        World bukkitWorld = player.getWorld();
+        TntGenerator tntGenerator = TntGenerator.fromWorld(bukkitWorld);
+        if (tntGenerator == null) {
+            ctx.getSource().getSender().sendMessage(
+                    Component.text()
+                            .append(Component.text("World '", NamedTextColor.RED))
+                            .append(Component.text(bukkitWorld.getKey().toString(), NamedTextColor.RED))
+                            .append(Component.text("' is not a tnt world!", NamedTextColor.RED))
+            );
+            return Command.SINGLE_SUCCESS;
+        }
+
+        Bukkit.getAsyncScheduler().runNow(TntPlugin.getPlugin(), _ -> {
+            try {
+                TntSource source = tntGenerator.getSource();
+                if (source == null) {
+                    sender.sendMessage(Component.text("No source is defined for this world", NamedTextColor.RED));
+                    return;
+                }
+                byte[] userData = WorldUserData.writeSchematicOffset(center);
+                tntGenerator.setUserData(userData);
+            } catch (Exception e) {
+                String errorMsg = String.format("Failed to save '%s'. Check the console for details.", bukkitWorld.getKey().getKey());
+                LOGGER.error(errorMsg, e);
+                sender.sendMessage(Component.text(errorMsg, NamedTextColor.RED));
+                return;
+            }
+
+            String formattedPos = String.format("%s, %s, %s", center.x(), center.y(), center.z());
+            sender.sendMessage(Component.text()
+                    .append(Component.text("Set schematic center position to " + formattedPos, NamedTextColor.AQUA))
+                    .appendNewline()
+                    .append(Component.text("Save the world to save the new schematic center", NamedTextColor.AQUA))
+                    .build());
+        });
+
+        return Command.SINGLE_SUCCESS;
+    }
+
+    @Override
+    protected int executeDefault(CommandContext<CommandSourceStack> ctx) {
+        CommandSender sender = ctx.getSource().getSender();
+        // Being ran from console
+        if (!(sender instanceof Player player)) return Command.SINGLE_SUCCESS;
+        Vector3i center = player.getLocation().toVector().toVector3i();
+        return convert(ctx, center);
+    }
+
+    @Override
+    protected void addToBuilder(LiteralArgumentBuilder<CommandSourceStack> builder) {
+        builder.then(Commands.argument("x", IntegerArgumentType.integer())
+                .then(Commands.argument("y", IntegerArgumentType.integer())
+                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                .executes(ctx -> {
+                                    return convert(ctx, new Vector3i(
+                                            ctx.getArgument("x", Integer.class),
+                                            ctx.getArgument("y", Integer.class),
+                                            ctx.getArgument("z", Integer.class)
+                                    ));
+                                }))));
+    }
+}

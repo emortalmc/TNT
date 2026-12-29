@@ -1,0 +1,44 @@
+# Share one paper world config between all tnt worlds instead of loading it for every world.
+# Makes creating worlds a lot cheaper. Tnt worlds will only use paper-world-defaults.yml. Requires a restart
+sharePaperWorldConfig: true
+# Pre-warm ZSTD and internal handles asynchronously on server startup for faster first world load
+prewarmOnStartup: true
+
+# Config for tnt worlds
+default:
+  autosaveIntervalTicks: -1 # -1 to disable
+  announceAutosave: true
+  time: 1000
+  saveOnStop: false
+  loadOnStartup: true
+  spawn: 0.0, 64.0, 0.0, 0.0, 0.0
+  difficulty: NORMAL
+  saveLight: true # Whether chunks are saved with light data. Reduces load time and CPU usage while loading but increases world size
+  saveTicks: true # Whether chunks are saved with pending block and fluid ticks
+  compression: ZSTD # One of: NONE, ZSTD, ZSTD_DICT
+  compressionLevel: 7 # ZSTD compression level (-5..22, negative/1-3 for fastest saves, default 7)
+  survival: false # Enable survival TNT mode: vanilla terrain generation for unvisited chunks, vanilla sidecar data (raids/maps), and survival defaults (lazyLoad, regionSize 32, NORMAL worldType)
+  seed: 0 # World generation seed (auto-restored from saved world when present; used for survival worldgen)
+  lazyLoad: false # Keep chunks compressed on disk and decode them on demand when accessed, automatically unloading out-of-range chunks to keep RAM bounded
+  regionSize: 0 # 0 = single .tnt file; 32 (recommended for frequently saved worlds) or 64 (4x fewer files) = multi-file regional directory
+  fsync: false # Force hardware fsync on every file save for power-loss durability (slower on regional autosaves; atomic rename already protects against JVM crashes)
+  copyOnWriteSections: true # Share copy-on-write PalettedContainer data across cloned arenas (saves ~45% RAM on multi-arena worlds)
+  readOnlySharedLight: false # Share light arrays across chunks/arenas without cloning. ONLY safe on completely immutable static worlds (lobbies/hubs)
+  worldType: FLAT # One of: NORMAL, FLAT, AMPLIFIED, LARGE_BIOMES
+  environment: NORMAL # One of: NORMAL, NETHER, THE_END, CUSTOM
+  gamerules: # Custom rules: liquidPhysics, blockPhysics, blockGravity, blockFade
+    - spawn_mobs: false
+    - fire_spread_radius_around_player: 0
+    - random_tick_speed: 0
+    - mob_griefing: false
+    - spread_vines: false
+    - tnt_explodes: false
+    - blockFade: false
+    - blockPhysics: true
+    - blockGravity: true
+    - liquidPhysics: true
+worlds:
+  #worldOne:
+    #...
+  #worldTwo:
+    #...
