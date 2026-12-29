@@ -13,8 +13,8 @@ import java.util.Arrays;
  */
 public final class PackedIndices {
     private static final ValueLayout.OfLong LONG_LE = ValueLayout.JAVA_LONG_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
-    /** Runs decode slower than packed data that is already in the server's layout, and packed data compresses well too */
-    private static final double RUNS_THRESHOLD = 0.5;
+    /** Runs decode slower than packed data that is already in the server's layout, and marginal RLE hurts ZSTD cross-layer matches */
+    private static final double RUNS_THRESHOLD = 0.25;
     /** Y-layer mode is used when it saves at least 20% raw bytes over packed (skipping uniform/repeated layers) */
     private static final double Y_LAYER_THRESHOLD = 0.8;
     private static final int LAYER_SIZE = 256;
