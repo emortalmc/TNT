@@ -13,8 +13,6 @@ Supports Paper/Folia 1.21.11-26.4.1 (**no Paper fork**, just a plugin) and Mines
 - Flexible storage options. You can load from disk as a file, or from a byte array, or from anything else with `TntSource`
 - Memory-efficient arena cloning. Load a map once and copy it as many times as you want with minimal memory impact (assuming most chunks stay unmodified).
 
----
-
 ## Quick Start
 
 1. Drop `tnt-2.0.0.jar` into your server's `plugins/` folder and restart.
@@ -46,36 +44,6 @@ worlds:
     autosaveIntervalTicks: 6000 # every 5 minutes
 ```
 
----
-
-## Benchmarks
-
-Measured on Paper 26.4 (Ryzen 7 3700X, NVMe on Linux, Java 27, 2 GB heap, ZSTD level 7)
-
-| Workload | Vanilla Anvil | Anvil (tuned) | PolarPaper 3.0.4 | TNT v2 |
-| --- | ---: | ---: | ---: | ---: |
-| Pirate Bay, disk size | 20.4 MB | 20.4 MB | 3.54 MB | **1.11 MB** (18x smaller than Anvil, 3.2x vs Polar) |
-| Pirate Bay, load | 363 ms | 320 ms | 450 ms | **76 ms** (4.2-4.8x faster than Anvil, 5.9x vs Polar) |
-| Overworld, disk size | ~51.5 MB | ~51.5 MB | 30.8 MB | **25.0 MB** (2.1x smaller than Anvil, 1.2x vs Polar) |
-| Overworld, load all 4,225 chunks | 1,332 ms | 978 ms | 1,418 ms | **196 ms** eager / **158 ms** lazy (5-8x faster than Anvil, 7-9x vs Polar) |
-| Overworld, teleport (576 chunks) | 231 ms | 231 ms | 1,418 ms (loads all) | **7.2 ms** lazy (32x faster than Anvil) |
-| Overworld, full save | 1,162 ms | - | 3,077 ms | **889-1,180 ms** (2.6-3.5x faster than Polar, 25x less GC) |
-| Overworld, 1-block flush save | 1,385 ms | 771 ms | 3,077 ms (full rewrite) | **32 ms** (24-43x faster than Anvil, 96x vs Polar) |
-| Very large, disk size | 21.15 GB | 21.15 GB | ~12 GB (hits 2 GB cap) | **8.55 GB** (32x32 regions, 2.5x smaller than Anvil) |
-| Very large, far teleport (~750 ch) | 301 ms | - | Out of memory | **13.6 ms** (22x faster than Anvil) |
-| Very large, 4-region autosave | 85.9 ms | - | Out of memory | **5.1 ms** (17x faster than Anvil, 42 ms with fsync) |
-| 8 cloned 1,024-chunk arenas, live heap | 591 MB (eager copy) | 591 MB (eager copy) | 591 MB (eager copy) | **334 MB** CoW (-43%) / **221 MB** immutable (-63%) |
-
-Pirate Bay is 80x55 chunks, Overworld is 65x65 chunks, Very large is a survival world, 20k x 20k blocks or 1250x1250 chunks
-
-PolarPaper is single-threaded when decompressing and is not designed for large worlds at all
-
-Anvil "tuned" = raised from default 4 worker, 1 io thread to 16 worker / 4 io thread)
-
-See [OPTIMISATIONS.md](OPTIMISATIONS.md)
-
----
-
 ### Lazy Loading tradeoff
 - `lazyLoad: false` (default): Immediately decodes the whole world on load and keeps it in RAM. Best for arenas, lobbies, and small to medium sized worlds (~2,000 chunks) where you want zero chunk loading delay, or expect most chunks to be loaded anyway.
 - `lazyLoad: true`: Opens instantly (~10 ms), decodes chunks on demand, and unloads chunks when players go out of range. Best for survival and large-massive worlds where only a fraction of chunks will be loaded at a time.
@@ -84,8 +52,6 @@ See [OPTIMISATIONS.md](OPTIMISATIONS.md)
 - **Single-file (`regionSize: 0`, default):** One `worlds/<name>.tnt` file, easy to copy, and easily stored in a database.
 - **Regional (`regionSize: 32`):** Stores the world in a folder (`worlds/<name>/`) with sharded region files (`r.x.z.tnt`) like Anvil `.mca`.
 - **Survival (`survival: true`):** Turns on `lazyLoad: true`, `regionSize: 32`, `worldType: NORMAL`, vanilla worldgen for unvisited chunks, and vanilla sidecar data (raids, weather, world border, clocks, tickets) in one toggle.
-
----
 
 ## Commands and Permissions
 
@@ -97,8 +63,6 @@ All commands live under `/tnt`. Permission nodes are `tnt.<subcommand>` (e.g. `t
 - `/tnt save <name>` / `/tnt savezstd <name>`: save a world (or recompress at high ZSTD level)
 - `/tnt goto <name>` / `/tnt list` / `/tnt info [name]` / `/tnt browse`: inspect and teleport to worlds
 - `/tnt copy` / `/tnt rename` / `/tnt delete` / `/tnt paste` / `/tnt relight` / `/tnt setspawn`
-
----
 
 ## Configuration
 
@@ -143,6 +107,32 @@ Global top-level options: `sharePaperWorldConfig: true` (shares one Paper world 
 | `blockGravity` | Boolean | Falling blocks (`sand`, `gravel`, etc.) |
 | `liquidPhysics` | Boolean | Water and lava flow |
 | `blockFade` | Boolean | Melting, decay, and fire burnout (snow, ice, coral, turtle eggs) |
+
+## Benchmarks
+
+Measured on Paper 26.4 (Ryzen 7 3700X, NVMe on Linux, Java 27, 2 GB heap, ZSTD level 7)
+
+| Workload | Vanilla Anvil | Anvil (tuned) | PolarPaper 3.0.4 | TNT v2 |
+| --- | ---: | ---: | ---: | ---: |
+| Pirate Bay, disk size | 20.4 MB | 20.4 MB | 3.54 MB | **1.11 MB** (18x smaller than Anvil, 3.2x vs Polar) |
+| Pirate Bay, load | 363 ms | 320 ms | 450 ms | **76 ms** (4.2-4.8x faster than Anvil, 5.9x vs Polar) |
+| Overworld, disk size | ~51.5 MB | ~51.5 MB | 30.8 MB | **25.0 MB** (2.1x smaller than Anvil, 1.2x vs Polar) |
+| Overworld, load all 4,225 chunks | 1,332 ms | 978 ms | 1,418 ms | **196 ms** eager / **158 ms** lazy (5-8x faster than Anvil, 7-9x vs Polar) |
+| Overworld, teleport (576 chunks) | 231 ms | 231 ms | 1,418 ms (loads all) | **7.2 ms** lazy (32x faster than Anvil) |
+| Overworld, full save | 1,162 ms | - | 3,077 ms | **889-1,180 ms** (2.6-3.5x faster than Polar, 25x less GC) |
+| Overworld, 1-block flush save | 1,385 ms | 771 ms | 3,077 ms (full rewrite) | **32 ms** (24-43x faster than Anvil, 96x vs Polar) |
+| Very large, disk size | 21.15 GB | 21.15 GB | ~12 GB (hits 2 GB cap) | **8.55 GB** (32x32 regions, 2.5x smaller than Anvil) |
+| Very large, far teleport (~750 ch) | 301 ms | - | Out of memory | **13.6 ms** (22x faster than Anvil) |
+| Very large, 4-region autosave | 85.9 ms | - | Out of memory | **5.1 ms** (17x faster than Anvil, 42 ms with fsync) |
+| 8 cloned 1,024-chunk arenas, live heap | 591 MB (eager copy) | 591 MB (eager copy) | 591 MB (eager copy) | **334 MB** CoW (-43%) / **221 MB** immutable (-63%) |
+
+Pirate Bay is 80x55 chunks, Overworld is 65x65 chunks, Very large is a survival world, 20k x 20k blocks or 1250x1250 chunks
+
+PolarPaper is single-threaded when decompressing and is not designed for large worlds at all
+
+Anvil "tuned" = raised from default 4 worker, 1 io thread to 16 worker / 4 io thread)
+
+See [OPTIMISATIONS.md](OPTIMISATIONS.md)
 
 ---
 
