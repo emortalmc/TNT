@@ -243,22 +243,3 @@ try (TntLoader saver = new TntLoader(Path.of("worlds/new.tnt")).setCompressionLe
 ```
 
 Unlike on Paper, cloned arenas on Minestom copy their block and light data instead of sharing it. If blocks never change, use Minestom's `SharedInstance` instead.
-
----
-
-## Building and Testing
-
-- `./gradlew build`: builds the shaded plugin JAR to `build/libs/`
-- `./gradlew runServer`: starts a Paper test server with TNT loaded
-- `./gradlew publishToMavenLocal`: installs `tnt-common`, `tnt-minestom` and `tnt-paper` to your local Maven repository
-
-### Publishing to Maven Central
-
-Put a [Central Portal user token](https://central.sonatype.com/usertoken) in `~/.gradle/gradle.properties` (never in this repo):
-
-```properties
-mavenCentralUsername=...
-mavenCentralPassword=...
-```
-
-Then run `./gradlew publishToMavenCentral`, which signs with your default GPG key and uploads. Review and release the deployment at [central.sonatype.com](https://central.sonatype.com/publishing/deployments).
