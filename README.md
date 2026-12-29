@@ -1,4 +1,6 @@
-# TNT
+<p align="center">
+  <img src="assets/tntlogo.png" alt="TNT" width="300">
+</p>
 
 A fast, small world format that supports everything from lobbies to minigame arenas to multi-million-chunk survival worlds.
 
