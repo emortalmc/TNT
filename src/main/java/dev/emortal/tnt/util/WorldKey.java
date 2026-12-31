@@ -65,7 +65,7 @@ public class WorldKey {
     public static boolean isOutsideWorldsFolder(Path path) {
         Path worldsFolder = TntPlugin.getWorldsPath().toAbsolutePath().normalize();
         Path normalized = path.toAbsolutePath().normalize();
-        if (normalized.equals(worldsFolder) || !normalized.startsWith(worldsFolder)) {
+        if (!normalized.startsWith(worldsFolder)) {
             return true;
         }
         try {
@@ -84,6 +84,10 @@ public class WorldKey {
         return false;
     }
 
+    public static boolean isWorldsFolderRoot(Path path) {
+        return path.toAbsolutePath().normalize().equals(TntPlugin.getWorldsPath().toAbsolutePath().normalize());
+    }
+
     public static @Nullable Path validatePath(CommandSender sender, String userPath) {
         Path worldsFolder = TntPlugin.getWorldsPath();
         Path path;
@@ -94,7 +98,7 @@ public class WorldKey {
             return null;
         }
 
-        if (isOutsideWorldsFolder(path)) {
+        if (isOutsideWorldsFolder(path) || isWorldsFolderRoot(path)) {
             sender.sendMessage(Component.text("Outside of worlds folder", NamedTextColor.RED));
             return null;
         }

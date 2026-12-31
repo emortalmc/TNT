@@ -400,4 +400,111 @@ class TntMinestomTest {
             expected.unlockReadLock();
         }
     }
+
+    @Test
+    void polarConverterRoundTripAndDirectoryBatch(@TempDir Path tempDir) throws Exception {
+        InstanceContainer src = newInstance();
+        int plainsId = MinecraftServer.getBiomeRegistry().getId(Biome.PLAINS);
+        int desertId = MinecraftServer.getBiomeRegistry().getId(Biome.DESERT);
+        int forestId = MinecraftServer.getBiomeRegistry().getId(Biome.FOREST);
+
+        for (int cx = 0; cx < 2; cx++) {
+            for (int cz = 0; cz < 2; cz++) {
+                Chunk chunk = src.loadChunk(cx, cz).join();
+                chunk.lockWriteLock();
+                try {
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            chunk.setBlock(x, -64, z, Block.BEDROCK);
+                            chunk.setBlock(x, 0, z, Block.STONE);
+                            chunk.setBlock(x, 1, z, Block.OAK_STAIRS
+                                    .withProperty("facing", (x & 1) == 0 ? "north" : "east")
+                                    .withProperty("half", (z & 1) == 0 ? "bottom" : "top"));
+                            chunk.setBiome(x, 0, z, (x < 8) ? Biome.DESERT : Biome.FOREST);
+                            chunk.setBiome(x, 64, z, Biome.PLAINS);
+                        }
+                    }
+                    CompoundBinaryTag nbt = CompoundBinaryTag.builder()
+                            .putString("CustomName", "PolarChest-" + cx + "," + cz)
+                            .putInt("Count", 42)
+                            .build();
+                    chunk.setBlock(3, 2, 5, Block.CHEST
+                            .withProperty("facing", "south")
+                            .withHandler(MinecraftServer.getBlockManager().getHandlerOrDummy("minecraft:chest"))
+                            .withNbt(nbt));
+                    byte[] bl = new byte[LightArrays.LIGHT_LENGTH];
+                    Arrays.fill(bl, (byte) 0x5A);
+                    chunk.getSection(0).setBlockLight(bl);
+                    chunk.getSection(1).setSkyLight(LightArrays.FULL);
+                } finally {
+                    chunk.unlockWriteLock();
+                }
+            }
+        }
+
+        // Save with hollow-cube/polar
+        Path polarDir = tempDir.resolve("polar_worlds");
+        Path tntDir = tempDir.resolve("tnt_worlds");
+        Files.createDirectories(polarDir.resolve("sub"));
+        Path polarFile = polarDir.resolve("sub/arena.polar");
+        PolarLoader polarSaver = new PolarLoader(polarFile);
+        src.setChunkLoader(polarSaver);
+        src.saveInstance().join();
+        src.saveChunksToStorage().join();
+
+        // Convert entire directory with PolarConverter
+        var batch = dev.emortal.tnt.core.format.PolarConverter.convertDirectory(
+                polarDir, tntDir, CompressionType.ZSTD, 7, dev.emortal.tnt.core.format.TntConstants.GROUP_CHUNKS, false);
+        assertEquals(1, batch.converted());
+        assertEquals(0, batch.failed(), "Errors: " + batch.errors());
+        assertEquals(0, batch.skipped());
+
+        Path tntFile = tntDir.resolve("sub/arena.tnt");
+        assertTrue(Files.isRegularFile(tntFile));
+
+        // Second pass with overwrite=false should skip
+        var batch2 = dev.emortal.tnt.core.format.PolarConverter.convertDirectory(
+                polarDir, tntDir, CompressionType.ZSTD, 7, dev.emortal.tnt.core.format.TntConstants.GROUP_CHUNKS, false);
+        assertEquals(0, batch2.converted());
+        assertEquals(1, batch2.skipped());
+
+        // The skip predicate wins over overwrite=true
+        var batch3 = dev.emortal.tnt.core.format.PolarConverter.convertDirectory(
+                polarDir, tntDir, CompressionType.ZSTD, 7, dev.emortal.tnt.core.format.TntConstants.GROUP_CHUNKS, true, tntFile::equals);
+        assertEquals(0, batch3.converted());
+        assertEquals(1, batch3.skipped());
+
+        // Load converted .tnt into Minestom and verify blocks, biomes, NBT, and light
+        InstanceContainer loaded = newInstance();
+        TntLoader.streamLoad(loaded, tntFile).join();
+        for (int cx = 0; cx < 2; cx++) {
+            for (int cz = 0; cz < 2; cz++) {
+                Chunk exp = src.getChunk(cx, cz);
+                Chunk act = loaded.getChunk(cx, cz);
+                assertNotNull(act);
+                exp.lockReadLock();
+                act.lockReadLock();
+                try {
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            assertEquals(exp.getBlock(x, -64, z), act.getBlock(x, -64, z));
+                            assertEquals(exp.getBlock(x, 0, z), act.getBlock(x, 0, z));
+                            assertEquals(exp.getBlock(x, 1, z), act.getBlock(x, 1, z));
+                            assertEquals(exp.getBiome(x, 0, z), act.getBiome(x, 0, z));
+                            assertEquals(exp.getBiome(x, 64, z), act.getBiome(x, 64, z));
+                        }
+                    }
+                    Block actChest = act.getBlock(3, 2, 5);
+                    assertEquals(exp.getBlock(3, 2, 5).stateId(), actChest.stateId());
+                    assertEquals("PolarChest-" + cx + "," + cz, actChest.nbt().getString("CustomName"));
+                    assertEquals(42, actChest.nbt().getInt("Count"));
+                    assertArrayEquals(exp.getSection(0).blockLight().array(), act.getSection(0).blockLight().array());
+                    assertArrayEquals(exp.getSection(1).skyLight().array(), act.getSection(1).skyLight().array());
+                } finally {
+                    act.unlockReadLock();
+                    exp.unlockReadLock();
+                }
+            }
+        }
+    }
 }

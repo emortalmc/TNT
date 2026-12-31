@@ -24,7 +24,9 @@ repositories {
 dependencies {
     paperweight.paperDevBundle("${libs.versions.minecraft.get()}.build.+")
 
-    implementation(project(":core"))
+    implementation(project(":core")) {
+        exclude(group = "dev.hallock.zstd") // downloaded by TntPluginLoader, not shaded
+    }
 
     implementation(project(":paper_26_4"))
     implementation(project(":paper_26_3"))
@@ -41,7 +43,7 @@ dependencies {
 tasks {
     runPaper.folia.registerTask()
     runServer {
-        minecraftVersion(libs.versions.minecraft.get())
+        minecraftVersion("26.4.1")
     }
 
     shadowJar {

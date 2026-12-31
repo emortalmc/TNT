@@ -135,8 +135,8 @@ public final class ChunkConverter {
     }
 
     /** @return null if there is nothing in the chunk to save */
-    static @Nullable Snapshot snapshot(NewChunkHolder holder, ChunkAccess chunk, ServerLevel level, TntWorldAccess worldAccess, BlockSelector selector, Options options) {
-        List<Entity> bukkitEntities = findEntities(holder.getEntityChunk(), selector);
+    static @Nullable Snapshot snapshot(@Nullable NewChunkHolder holder, ChunkAccess chunk, ServerLevel level, TntWorldAccess worldAccess, BlockSelector selector, Options options) {
+        List<Entity> bukkitEntities = findEntities(holder == null ? null : holder.getEntityChunk(), selector);
         byte[] userData = worldAccess.saveChunkData(chunk, bukkitEntities.isEmpty() ? EMPTY_ENTITIES : bukkitEntities.toArray(new Entity[0]));
         CompoundTag persistentData = chunk.persistentDataContainer.isEmpty() ? null : chunk.persistentDataContainer.toTagCompound();
         StructureUtil.RawSnapshot rawStructures = (options.structures() && !(selector instanceof BlockSelector.RegionBlockSelector))
@@ -278,13 +278,16 @@ public final class ChunkConverter {
     static CompletableFuture<@Nullable TntChunk> convert(World world, int chunkX, int chunkZ, TntWorldAccess worldAccess, BlockSelector selector, Options options, boolean loadChunks, @Nullable Snapshot snapshot) {
         ServerLevel level = ((CraftWorld) world).getHandle();
         var scheduler = level.moonrise$getChunkTaskScheduler();
+        // Only full chunks have light
+        ChunkStatus status = options.light() ? ChunkStatus.FULL : ChunkStatus.FEATURES;
         NewChunkHolder holder = scheduler.chunkHolderManager.getChunkHolder(chunkX, chunkZ);
-        if (holder != null && holder.getCurrentChunk() != null) return convert(world, holder, holder.getCurrentChunk(), worldAccess, selector, options, snapshot);
+        ChunkAccess currentChunk = holder != null ? holder.getCurrentChunk() : null;
+        if (currentChunk != null && currentChunk.getPersistedStatus().isOrAfter(status)) {
+            return convert(world, holder, currentChunk, worldAccess, selector, options, snapshot);
+        }
         if (!loadChunks) return CompletableFuture.completedFuture(null);
 
         CompletableFuture<@Nullable TntChunk> future = new CompletableFuture<>();
-        // Only full chunks have light
-        ChunkStatus status = options.light() ? ChunkStatus.FULL : ChunkStatus.FEATURES;
         scheduler.scheduleChunkLoad(chunkX, chunkZ, status, true, Priority.LOW, chunk -> {
             if (chunk == null) {
                 future.completeExceptionally(new IllegalStateException("Failed to load chunk " + chunkX + " " + chunkZ));
@@ -299,7 +302,7 @@ public final class ChunkConverter {
         return future;
     }
 
-    private static CompletableFuture<@Nullable TntChunk> convert(World world, NewChunkHolder holder, ChunkAccess chunk, TntWorldAccess worldAccess, BlockSelector selector, Options options, @Nullable Snapshot existing) {
+    private static CompletableFuture<@Nullable TntChunk> convert(World world, @Nullable NewChunkHolder holder, ChunkAccess chunk, TntWorldAccess worldAccess, BlockSelector selector, Options options, @Nullable Snapshot existing) {
         ServerLevel level = ((CraftWorld) world).getHandle();
         CompletableFuture<@Nullable Snapshot> snapshot = existing != null ? CompletableFuture.completedFuture(existing)
                 : TaskFutures.runForSave(worldAccess.getPlugin(), world, chunk.locX, chunk.locZ, () -> snapshot(holder, chunk, level, worldAccess, selector, options));

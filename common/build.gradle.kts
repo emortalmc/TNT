@@ -12,6 +12,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly(libs.zstd)
+    implementation(libs.zstd)
+    runtimeOnly(libs.zstd.platforms) // native libraries
     compileOnly(libs.annotations)
 }

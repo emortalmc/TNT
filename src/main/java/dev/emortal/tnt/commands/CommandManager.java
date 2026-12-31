@@ -35,6 +35,7 @@ public class CommandManager {
         register(new CreateFromRegionCommand());
         register(new DeleteCommand());
         register(new GotoCommand());
+        register(new ImportCommand());
         register(new InfoCommand());
         register(new ListCommand());
         register(new LoadCommand());

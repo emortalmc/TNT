@@ -16,7 +16,7 @@ Supports Paper/Folia 1.21.11-26.4.1 (**no Paper fork**, just a plugin) and Mines
 ## Quick Start
 
 1. Drop `tnt-2.0.0.jar` into your server's `plugins/` folder and restart.
-2. Convert any loaded world with `/tnt convert <world> <name>`, or create a blank world with `/tnt createblank <name>`.
+2. Convert any loaded world with `/tnt convert <world> <name>`, create a blank world with `/tnt createblank <name>`, or import PolarPaper worlds with `/tnt import all`.
 3. Worlds are stored in `plugins/TNT/worlds/` and configured in `plugins/TNT/config.yml`.
 
 ### Example Configurations
@@ -58,6 +58,8 @@ worlds:
 All commands live under `/tnt`. Permission nodes are `tnt.<subcommand>` (e.g. `tnt.info`), and `tnt.use` for `/tnt`.
 
 - `/tnt convert <world> <name>`: convert a loaded world into a TNT world
+- `/tnt import <file>`: import one `.polar` world from PolarPaper's worlds folder (or TNT's). Never replaces an existing world
+- `/tnt import all [overwrite]`: import every PolarPaper world. Existing worlds are skipped unless `overwrite` is `true`; loaded and regional worlds are always skipped
 - `/tnt createblank <name>` / `/tnt createfromregion <name>`: create an empty world or save a WorldEdit/wand selection
 - `/tnt load <name>` / `/tnt unload <name>` / `/tnt reload <name>`: manage loaded worlds
 - `/tnt save <name>` / `/tnt savezstd <name>`: save a world (or recompress at high ZSTD level)

@@ -50,7 +50,7 @@ public class Tnt {
     public static FileTntSource getDefaultFolderSource(String worldName) {
         Path worldsFolder = TntPlugin.getWorldsPath();
         Path path = worldsFolder.resolve(worldName + WorldFiles.EXTENSION);
-        if (dev.emortal.tnt.util.WorldKey.isOutsideWorldsFolder(path)) {
+        if (dev.emortal.tnt.util.WorldKey.isOutsideWorldsFolder(path) || dev.emortal.tnt.util.WorldKey.isWorldsFolderRoot(path)) {
             throw new IllegalArgumentException("World path escapes worlds folder: " + worldName);
         }
         return new FileTntSource(path);
@@ -63,7 +63,7 @@ public class Tnt {
     public static TntSource getDefaultSource(String worldName, Config config) {
         if (config.regionSize() > 0) {
             Path dir = TntPlugin.getWorldsPath().resolve(worldName);
-            if (dev.emortal.tnt.util.WorldKey.isOutsideWorldsFolder(dir)) {
+            if (dev.emortal.tnt.util.WorldKey.isOutsideWorldsFolder(dir) || dev.emortal.tnt.util.WorldKey.isWorldsFolderRoot(dir)) {
                 throw new IllegalArgumentException("World path escapes worlds folder: " + worldName);
             }
             return new DirectoryTntSource(dir, config.regionShift());
